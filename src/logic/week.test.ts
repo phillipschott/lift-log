@@ -84,3 +84,11 @@ describe('Done button (2026-11-18)', () => {
   });
 });
 
+
+describe('boxing above the goal (2026-12-05)', () => {
+  it('3 sessions in a week count as 3 (goal 2 is met, nothing is capped)', () => {
+    const s = weekStatus(routine, [boxing(MON), boxing('2026-11-11'), boxing('2026-11-13')], [], '2026-11-14');
+    expect(s.boxing.get('boxing')).toBe(3);
+    expect(s.done.has('boxing')).toBe(true);
+  });
+});

@@ -4,7 +4,7 @@ import * as db from '../data/db';
 import type { DayKey, Exercise, ExerciseLog, Load, LoadMode, SetLog, Slot, Workout as WorkoutT } from '../data/types';
 import { dropBackTo, FLAG_LABEL, flagHint, formatLoad, lastLog, slotLogs, stateForSlot } from '../logic/flags';
 import { modifySlot, type Scope, type SlotChange } from '../logic/routine';
-import { formatDay } from '../logic/dates';
+import { addDays, formatDay } from '../logic/dates';
 import { BOXING_PER_WEEK, weekStart } from '../logic/week';
 import { Sheet, Toast, TopBar, useDb } from './common';
 import { SwapPicker } from './SwapPicker';
@@ -37,6 +37,9 @@ function BoxingDay(props: { name: string; today: DayKey; onBack: () => void }) {
   const [busy, setBusy] = useState(false);
   const dates = [...new Set((week ?? []).map((w) => w.date))].sort().reverse();
   const doneToday = dates.includes(props.today);
+  // Earlier days this week (Mon → yesterday) without a boxing session yet.
+  const earlier: DayKey[] = [];
+  for (let d = weekStart(props.today); d < props.today; d = addDays(d, 1)) if (!dates.includes(d)) earlier.push(d);
 
   const remove = async (date: DayKey) => {
     setBusy(true);
@@ -52,8 +55,9 @@ function BoxingDay(props: { name: string; today: DayKey; onBack: () => void }) {
         <div class="stack">
           <h2 style={{ marginBottom: 0 }}>
             This week{' '}
-            <span class="muted">
-              {Math.min(dates.length, BOXING_PER_WEEK)}/{BOXING_PER_WEEK}
+            <span class={dates.length >= BOXING_PER_WEEK ? 'boxing-goal-met' : 'muted'}>
+              {dates.length} · goal {BOXING_PER_WEEK}
+              {dates.length >= BOXING_PER_WEEK ? ' ✓' : ''}
             </span>
           </h2>
           {dates.length === 0 && <p class="muted">No boxing yet this week.</p>}
@@ -68,6 +72,28 @@ function BoxingDay(props: { name: string; today: DayKey; onBack: () => void }) {
               </button>
             </div>
           ))}
+          {/* Forgot to log one? Add it for an earlier day this week. */}
+          {earlier.length > 0 && (
+            <div class="stack boxing-earlier">
+              <span class="muted">+ Add an earlier day</span>
+              <div class="chips">
+                {earlier.map((d) => (
+                  <button
+                    key={d}
+                    class="chip"
+                    disabled={busy}
+                    onClick={async () => {
+                      setBusy(true);
+                      await db.markBoxingDone(d);
+                      setBusy(false);
+                    }}
+                  >
+                    {formatDay(d).split(' ')[0]} {d.slice(8).replace(/^0/, '')}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {doneToday ? (
             <p class="muted center">Boxing is logged for today ✓</p>
           ) : (

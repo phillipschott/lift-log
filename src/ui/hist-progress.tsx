@@ -76,8 +76,9 @@ export function Progress(props: { today: DayKey; onPick: (exId: string) => void 
         <div class="card prog-card">
           <ChartHead label="Lift days" values={lifts} max={liftDays} />
           <WeekBars name="Lift days" values={lifts} max={liftDays} weeks={weeks} today={today} height={92} />
+          {/* Goal is 2 a week, but extra sessions count and the bars grow to show them. */}
           <ChartHead label="Boxing" values={boxing} max={BOXING_PER_WEEK} />
-          <WeekBars name="Boxing sessions" values={boxing} max={BOXING_PER_WEEK} weeks={weeks} today={today} height={46} />
+          <WeekBars name="Boxing sessions" values={boxing} max={Math.max(BOXING_PER_WEEK, ...boxing)} weeks={weeks} today={today} height={46} />
           <WeekAxis weeks={weeks} today={today} />
         </div>
       ) : (

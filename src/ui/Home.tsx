@@ -79,7 +79,9 @@ export function Home(props: { today: DayKey; go: (s: Screen) => void }) {
             {doneDays.map((d) => (
               <button key={d.id} class="day-btn done" onClick={() => go({ name: 'workout', dayId: d.id })}>
                 <span class="spacer">{d.name}</span>
-                <span class="done-word">✓ Done</span>
+                <span class="done-word">
+                  ✓ Done{d.kind === 'boxing' && (week.boxing.get(d.id) ?? 0) > BOXING_PER_WEEK ? ` · ${week.boxing.get(d.id)}` : ''}
+                </span>
               </button>
             ))}
           </div>

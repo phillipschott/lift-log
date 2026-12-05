@@ -141,3 +141,5 @@ button:disabled { opacity: 0.5; }
 .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 .new-ex-field { gap: 6px; }
 .new-ex-preview { font-size: 18px; min-height: 26px; }
+.boxing-goal-met { color: var(--good); }
+.boxing-earlier { gap: 8px; }
