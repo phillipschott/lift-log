@@ -384,3 +384,38 @@ describe('starting weight from notes is a guess (bug 2026-11-18)', () => {
   });
 });
 
+
+describe('progress is weight, not reps (bug 2026-12-07)', () => {
+  it('hitting target never builds toward Stalled, even mixed with misses', () => {
+    const logs = [
+      log(week(0), ps(55), [10, 10, 7]), // attempt (miss)
+      log(week(1), ps(55), [10, 10, 10]), // hit → own it
+      log(week(2), ps(55), [10, 10, 9]), // miss
+      log(week(3), ps(55), [10, 10, 10]), // hit
+      log(week(4), ps(55), [10, 10, 8]), // miss
+    ];
+    expect(computeFlagState(base50, logs, week(4)).flag).toBe(null); // old rule said Stalled
+  });
+
+  it('4 misses in a row with no improvement is still Stalled', () => {
+    const logs = [27, 27, 27, 27].map((_, i) => log(week(i), ps(55), [10, 10, 7]));
+    expect(computeFlagState(base50, logs, week(3)).flag).toBe('stalled');
+  });
+
+  it('a hit after a stall clears it', () => {
+    const logs = [...[0, 1, 2, 3].map((i) => log(week(i), ps(55), [10, 10, 7])), log(week(4), ps(55), [10, 10, 10])];
+    expect(computeFlagState(base50, logs, week(4)).flag).toBe(null);
+  });
+
+  it('moving up mid-session (50, then 55 × 3 full) counts as owning 55', () => {
+    const st = computeFlagState(base50, [log(T0, [ps(50), ps(55), ps(55), ps(55)], [10, 10, 10, 10], { targetSets: 3 })], T0);
+    expect(st.working).toEqual(ps(55));
+    expect(st.owned).toEqual(ps(55));
+    expect(st.streak).toBe(1);
+  });
+
+  it('one stray heavier set mid-session still does not count', () => {
+    const st = computeFlagState(base50, [log(T0, [ps(50), ps(60), ps(50)], [10, 10, 10])], T0);
+    expect(st.working).toEqual(ps(50));
+  });
+});

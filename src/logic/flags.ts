@@ -12,7 +12,9 @@
 //     drops back and the session changes nothing. A heavier set later in a session at your
 //     working weight (e.g. a typo on set 3) is ignored, not treated as an attempt.
 //  6. 🔵 Attempting = a real attempt at this weight, not hit yet.
-//  7. 🟠 Stalled = 3 sessions in a row at the weight with no new best in total reps.
+//  7. 🟠 Stalled = you MISSED target reps 4 sessions in a row at this weight and the last 3 didn't
+//     beat the best of those misses. Hitting target (even once) resets it — reps above target are
+//     never expected (2026-12-07: progress is weight on the same reps, not more reps).
 //  8. Per-day flags only for a slot with its own per-day starting weight (Day 4 incline @ 35/35).
 // 10. A starting weight from the notes/seed is a guess until you've logged a session: if your
 //     first session is lighter, that weight becomes the starting weight (not a "lighter day").
@@ -75,6 +77,26 @@ function attemptLoad(sets: SetLog[], w: Load): Load | null {
   return first && heavier(first.load, w) ? first.load : null;
 }
 
+/**
+ * For a finished session: the heavier weight you worked at. The heaviest weight you did at least
+ * two sets at (one for a 1-set lift) — so moving up mid-session (50, then 55, 55) counts, and one
+ * stray heavier set (a typo, a test single) doesn't. Otherwise falls back to the first-set rule,
+ * which is what a first-set drop-back looks like (55 × 7, then 50s).
+ */
+function sessionAttemptLoad(sets: SetLog[], w: Load, targetSets: number): Load | null {
+  const need = Math.min(2, Math.max(1, targetSets));
+  const counts = new Map<number, { load: Load; n: number }>();
+  for (const x of sets) {
+    if (x.load.mode !== w.mode || !heavier(x.load, w)) continue;
+    const c = counts.get(x.load.value) ?? { load: x.load, n: 0 };
+    c.n++;
+    counts.set(x.load.value, c);
+  }
+  let best: Load | null = null;
+  for (const c of counts.values()) if (c.n >= need && (!best || heavier(c.load, best))) best = c.load;
+  return best ?? attemptLoad(sets, w);
+}
+
 /** The weight (in these units) you did the most sets at; ties go to the heavier one. */
 function mainLoad(sets: SetLog[], mode: Load['mode']): Load | null {
   const count = new Map<number, { load: Load; n: number }>();
@@ -104,8 +126,10 @@ function scoreAtWorking(st: FlagState, log: ExerciseLog): void {
   // Only the first N sets at the working weight are judged; extra sets don't spoil a hit.
   const judged = log.sets.filter((s) => same(s.load, w)).slice(0, log.targetSets);
   if (judged.length === 0) return; // whole session lighter: logged, ignored by flags
-  st.totals.push(judged.reduce((t, s) => t + s.reps, 0));
   const hit = judged.length >= log.targetSets && judged.every((s) => s.reps >= log.targetReps);
+  // Stall tracking counts only misses; a hit means you're on track, so it starts over.
+  if (hit) st.totals = [];
+  else st.totals.push(judged.reduce((t, s) => t + s.reps, 0));
   if (st.attempting) {
     if (hit) {
       st.attempting = false;
@@ -153,7 +177,7 @@ export function applyLog(st: FlagState, log: ExerciseLog): FlagState {
     s.totals = [];
   }
 
-  const n = attemptLoad(log.sets, s.working!);
+  const n = sessionAttemptLoad(log.sets, s.working!, log.targetSets);
   if (n) {
     if (!(log.keepHeavier || isRealAttempt(log.sets, n, log.targetReps, log.targetSets))) {
       return s; // dropped back: nothing changes, 🟢 Up it stays on for next time
@@ -248,7 +272,7 @@ export function flagHint(st: FlagState, targetSets: number, targetReps: number):
     case 'up':
       return 'try heavier today';
     case 'stalled':
-      return `${STALL_RUN} sessions, no rep gain`;
+      return `missed target ${STALL_RUN + 1}× in a row`;
     case 'attempting':
       return `hit ${Array(targetSets).fill(targetReps).join(',')} to own it`;
   }
