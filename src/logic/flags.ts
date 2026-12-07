@@ -264,7 +264,7 @@ export function stateForSlot(
 /**
  * Short plain-English hint for the open card, so the flag says what it needs:
  *   🔵 "hit 10,10,10 to own it" · owned streak 1 "✓ Own 55/55 · once more → Up it"
- *   🟢 "try heavier today" · 🟠 "3 sessions, no rep gain". Owned with streak 0: none.
+ *   🟢 "try heavier today" · 🟠 "missed target 4× in a row". Owned with streak 0: none.
  */
 export function flagHint(st: FlagState, targetSets: number, targetReps: number): string | null {
   if (!st.working) return null;
