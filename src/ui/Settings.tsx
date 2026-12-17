@@ -7,6 +7,7 @@ import { Sheet, Toast, TopBar, useDb } from './common';
 import { DayEditor, ExercisePicker } from './hist-routine';
 import { posNum } from './hist-util';
 import { DEFAULT_MAINTENANCE } from '../logic/food';
+import { addDay, moveDay } from '../logic/routine';
 import './history.css';
 
 export function Settings(props: { onBack: () => void }) {
@@ -81,12 +82,34 @@ export function Settings(props: { onBack: () => void }) {
       <div class="stack">
         {routine.days
           .filter((d) => d.kind === 'lift')
-          .map((d) => (
-            <button key={d.id} class="card hist-chev" onClick={() => setDayId(d.id)}>
-              <span class="spacer">{d.name}</span>
-              <span class="muted">{d.slots.length} ›</span>
-            </button>
+          .map((d, i, lifts) => (
+            <div key={d.id} class="row hist-day-row">
+              <button class="card hist-chev spacer" onClick={() => setDayId(d.id)}>
+                <span class="spacer">{d.name}</span>
+                <span class="muted">{d.slots.length} ›</span>
+              </button>
+              <button class="hist-icon" aria-label="Move up" disabled={i === 0} onClick={() => db.saveRoutine(moveDay(routine, d.id, -1))}>
+                ↑
+              </button>
+              <button
+                class="hist-icon"
+                aria-label="Move down"
+                disabled={i === lifts.length - 1}
+                onClick={() => db.saveRoutine(moveDay(routine, d.id, 1))}
+              >
+                ↓
+              </button>
+            </div>
           ))}
+        <button
+          class="block"
+          onClick={() => {
+            const id = db.newId();
+            db.saveRoutine(addDay(routine, id, 'New day')).then(() => setDayId(id));
+          }}
+        >
+          + Add day
+        </button>
       </div>
 
       <ExerciseSection exercises={exercises} onToast={setToast} />

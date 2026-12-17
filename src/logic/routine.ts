@@ -45,3 +45,51 @@ export function modifySlot(
   };
   return { routine: r, workout: w };
 }
+
+// ---------- editing the list of days (Settings → Routine) ----------
+// Lift days are named "Day N — Label"; N always follows the order on Home, so moving or
+// removing a day renumbers the rest. Day ids never change, so history stays attached.
+
+/** "Day 1 — Push" → "Push". A name without the "Day N —" prefix is returned as is. */
+export function dayLabel(name: string): string {
+  return name.replace(/^Day\s*\d+\s*[—–-]\s*/, '').trim() || name;
+}
+
+function renumber(r: Routine): Routine {
+  let n = 0;
+  return { ...r, days: r.days.map((d) => (d.kind === 'lift' ? { ...d, name: `Day ${++n} — ${dayLabel(d.name)}` } : d)) };
+}
+
+/** Moves a lift day one place earlier (-1) or later (+1) among the lift days. */
+export function moveDay(r: Routine, dayId: string, by: -1 | 1): Routine {
+  const lifts = r.days.filter((d) => d.kind === 'lift');
+  const i = lifts.findIndex((d) => d.id === dayId);
+  const j = i + by;
+  if (i < 0 || j < 0 || j >= lifts.length) return r;
+  [lifts[i], lifts[j]] = [lifts[j], lifts[i]];
+  let k = 0;
+  return renumber({ ...r, days: r.days.map((d) => (d.kind === 'lift' ? lifts[k++] : d)) });
+}
+
+export function renameDay(r: Routine, dayId: string, label: string): Routine {
+  const l = label.trim();
+  if (!l) return r;
+  return renumber({ ...r, days: r.days.map((d) => (d.id === dayId ? { ...d, name: l } : d)) });
+}
+
+/** Removes a lift day from the routine (its past workouts and logs stay in History). Keeps at least one lift day. */
+export function removeDay(r: Routine, dayId: string): Routine {
+  const lifts = r.days.filter((d) => d.kind === 'lift');
+  if (lifts.length <= 1 || !lifts.some((d) => d.id === dayId)) return r;
+  return renumber({ ...r, days: r.days.filter((d) => d.id !== dayId) });
+}
+
+/** Adds an empty lift day after the last lift day. */
+export function addDay(r: Routine, id: string, label: string): Routine {
+  const day = { id, name: label.trim() || 'New day', kind: 'lift' as const, slots: [] };
+  let last = -1;
+  r.days.forEach((d, i) => d.kind === 'lift' && (last = i));
+  const days = [...r.days];
+  days.splice(last + 1, 0, day);
+  return renumber({ ...r, days });
+}

@@ -121,3 +121,5 @@ button:disabled { opacity: 0.4; }
 .hist-sum-big { font-size: 20px; font-weight: 700; }
 .hist-day { display: flex; align-items: center; gap: 10px; }
 .hist-day-nums { display: grid; grid-template-columns: auto 56px 64px; gap: 10px; text-align: right; font-variant-numeric: tabular-nums; font-size: 15px; }
+.hist-day-row { gap: 4px; align-items: stretch; }
+.hist-day-row .card { margin: 0; }

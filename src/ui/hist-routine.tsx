@@ -5,10 +5,13 @@ import * as db from '../data/db';
 import { NewExerciseForm } from './NewExercise';
 import { Sheet, TopBar } from './common';
 import { posNum } from './hist-util';
+import { dayLabel, removeDay, renameDay } from '../logic/routine';
 
 export function DayEditor(props: { routine: Routine; day: RoutineDay; exercises: Exercise[]; onBack: () => void }) {
   const { routine, day, exercises } = props;
   const [adding, setAdding] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const lifts = routine.days.filter((d) => d.kind === 'lift').length;
   const name = (id: string) => exercises.find((e) => e.id === id)?.name ?? '(deleted)';
 
   const save = (slots: Slot[]) =>
@@ -28,6 +31,20 @@ export function DayEditor(props: { routine: Routine; day: RoutineDay; exercises:
     <div>
       <TopBar title={day.name} onBack={props.onBack} />
       <div class="stack">
+        <label class="card stack">
+          <span class="muted hist-small">Day name</span>
+          <input
+            key={day.name}
+            type="text"
+            defaultValue={dayLabel(day.name)}
+            aria-label="Day name"
+            onChange={(e) => {
+              const l = e.currentTarget.value.trim();
+              if (l && l !== dayLabel(day.name)) db.saveRoutine(renameDay(routine, day.id, l));
+              else e.currentTarget.value = dayLabel(day.name);
+            }}
+          />
+        </label>
         {day.slots.map((s, i) => (
           <div key={s.id} class="card hist-slot">
             <div class="hist-slot-name">{name(s.exerciseId)}</div>
@@ -51,7 +68,32 @@ export function DayEditor(props: { routine: Routine; day: RoutineDay; exercises:
         <button class="block" onClick={() => setAdding(true)}>
           + Add exercise
         </button>
+        {lifts > 1 && (
+          <button class="ghost block danger" onClick={() => setConfirmRemove(true)}>
+            Remove this day
+          </button>
+        )}
       </div>
+      {confirmRemove && (
+        <Sheet onClose={() => setConfirmRemove(false)}>
+          <div class="stack">
+            <h2 style={{ marginTop: 0 }}>Remove {day.name}?</h2>
+            <p>It comes off your week and the other days renumber. Everything you logged on it stays in History.</p>
+            <button
+              class="primary block"
+              onClick={() => {
+                props.onBack();
+                db.saveRoutine(removeDay(routine, day.id));
+              }}
+            >
+              Remove day
+            </button>
+            <button class="block" onClick={() => setConfirmRemove(false)}>
+              Cancel
+            </button>
+          </div>
+        </Sheet>
+      )}
       {adding && <ExercisePicker exercises={exercises} onPick={addEx} onClose={() => setAdding(false)} allowCreate />}
     </div>
   );
